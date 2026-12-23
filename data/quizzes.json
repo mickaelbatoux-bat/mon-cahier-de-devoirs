@@ -1,0 +1,42 @@
+{
+  "subjects": [
+    { "id": "histoire", "name": "Histoire", "color": "#B45309" },
+    { "id": "francais", "name": "Français", "color": "#1D4ED8" },
+    { "id": "maths", "name": "Mathématiques", "color": "#047857" }
+  ],
+  "quizzes": [
+    {
+      "id": "feodalite-cm1",
+      "title": "La société féodale (Le Moyen Âge)",
+      "subjectId": "histoire",
+      "level": "CM1",
+      "questions": [
+        {
+          "type": "mcq",
+          "question": "Comment s'appelle la cérémonie qui scelle le contrat entre le seigneur et le vassal ?",
+          "options": ["Le sacre", "L'hommage", "La corvée", "L'adoubement"],
+          "answer": 1,
+          "explanation": "Le vassal se met au service du seigneur lors d'une cérémonie appelée l'hommage."
+        },
+        {
+          "type": "tf",
+          "question": "Un vilain est un paysan libre, contrairement au serf.",
+          "answer": true,
+          "explanation": "Les vilains sont des paysans libres, tandis que les serfs appartiennent au seigneur."
+        },
+        {
+          "type": "mcq",
+          "question": "Quelles sont deux obligations des paysans envers leur seigneur ?",
+          "options": [
+            "Les tournois et la chasse",
+            "Les taxes (impôts) et les corvées",
+            "Le sacre et la copie de la Bible",
+            "Les croisades et l'adoubement"
+          ],
+          "answer": 1,
+          "explanation": "Les paysans travaillent les terres, paient des taxes (impôts) et effectuent des corvées."
+        }
+      ]
+    }
+  ]
+}
