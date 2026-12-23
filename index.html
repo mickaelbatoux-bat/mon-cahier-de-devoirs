@@ -123,10 +123,24 @@
     }
     .opt.ok { background: #D1FAE5; border-color: var(--ok); color: #064E3B; }
     .opt.ko { background: #FEE2E2; border-color: var(--ko); color: #7F1D1D; }
+
+    .input-answer-row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      margin: 10px 0 14px;
+    }
+    .answer-input {
+      flex: 1; min-width: 180px; max-width: 280px;
+      padding: 12px 14px; border-radius: 10px;
+      border: 2px solid var(--border); background: #FFFFFF;
+      color: var(--text); font-size: 1.15rem; font-weight: 700;
+    }
+    .answer-input:focus { outline: none; border-color: var(--accent); }
+    .answer-input.ok { border-color: var(--ok); background: #D1FAE5; color: #064E3B; }
+    .answer-input.ko { border-color: var(--ko); background: #FEE2E2; color: #7F1D1D; }
+
     .expl { margin-top: 10px; color: var(--muted); font-size: 0.94rem; }
     .empty { color: var(--muted); padding: 24px 0; text-align: center; }
 
-    /* Modale éditeur parent */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55);
       display: none; align-items: center; justify-content: center;
@@ -174,7 +188,6 @@
     <main class="binder-sheet" id="app"></main>
   </div>
 
-  <!-- Modale création / PIN parent -->
   <div class="modal-backdrop" id="editorModal" aria-hidden="true">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -217,6 +230,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           <button type="button" class="btn secondary small" id="addMcqBtn">+ Question QCM</button>
           <button type="button" class="btn secondary small" id="addTfBtn">+ Question Vrai / Faux</button>
+          <button type="button" class="btn secondary small" id="addInputBtn">+ Question Réponse libre</button>
         </div>
 
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -479,12 +493,27 @@
       renderQuestion();
     }
 
+    function normalizeAnswer(val) {
+      return String(val ?? "").trim().toLowerCase().replace(",", ".");
+    }
+
     function renderQuestion() {
       const q = state.currentQuiz;
       const sub = getSubject(q.subjectId);
       const item = q.questions[state.index];
-      const options = item.type === "tf" ? ["Vrai", "Faux"] : item.options;
-      const correctIdx = item.type === "tf" ? (item.answer ? 0 : 1) : item.answer;
+
+      let bodyHtml = "";
+      if (item.type === "input") {
+        bodyHtml = `
+          <div class="input-answer-row">
+            <input type="text" inputmode="numeric" autocomplete="off" class="answer-input" id="freeAnswerInput" placeholder="Tape ta réponse..." />
+            <button type="button" class="btn" style="background:${sub.color};" id="submitAnswerBtn">Valider</button>
+          </div>
+        `;
+      } else {
+        const options = item.type === "tf" ? ["Vrai", "Faux"] : item.options;
+        bodyHtml = options.map((opt, i) => `<button class="opt" data-i="${i}">${opt}</button>`).join("");
+      }
 
       appEl.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
@@ -494,12 +523,71 @@
           </span>
         </div>
         <h2 style="margin:0 0 14px;font-size:1.25rem;">${item.question}</h2>
-        ${options.map((opt, i) => `<button class="opt" data-i="${i}">${opt}</button>`).join("")}
+        ${bodyHtml}
         <div id="feedback"></div>
       `;
 
       document.getElementById("backHomeBtn").onclick = renderHome;
 
+      const showNext = (isOk, expectedText = "") => {
+        const isLast = state.index + 1 >= q.questions.length;
+        const prefix = isOk
+          ? "Bravo !"
+          : `Pas tout à fait.${expectedText ? ` Réponse attendue : <strong>${expectedText}</strong>.` : ""}`;
+        document.getElementById("feedback").innerHTML = `
+          <p class="expl">${prefix} ${item.explanation || ""}</p>
+          <button class="btn" style="background:${sub.color};" id="nextBtn">
+            ${isLast ? "Voir mon score" : "Question suivante"}
+          </button>
+        `;
+        document.getElementById("nextBtn").onclick = () => {
+          if (isLast) finishQuiz();
+          else {
+            state.index++;
+            state.answered = false;
+            renderQuestion();
+          }
+        };
+      };
+
+      if (item.type === "input") {
+        const inputEl = document.getElementById("freeAnswerInput");
+        const submitBtn = document.getElementById("submitAnswerBtn");
+        inputEl.focus();
+
+        const checkInput = () => {
+          if (state.answered) return;
+          const raw = inputEl.value.trim();
+          if (!raw) {
+            inputEl.focus();
+            return;
+          }
+          state.answered = true;
+          inputEl.disabled = true;
+          submitBtn.disabled = true;
+
+          const accepted = Array.isArray(item.answers)
+            ? item.answers.map(normalizeAnswer)
+            : [normalizeAnswer(item.answer)];
+          const isOk = accepted.includes(normalizeAnswer(raw));
+          if (isOk) state.score++;
+
+          inputEl.classList.add(isOk ? "ok" : "ko");
+          const expectedDisplay = Array.isArray(item.answers) ? item.answers[0] : String(item.answer);
+          showNext(isOk, expectedDisplay);
+        };
+
+        submitBtn.onclick = checkInput;
+        inputEl.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            checkInput();
+          }
+        };
+        return;
+      }
+
+      const correctIdx = item.type === "tf" ? (item.answer ? 0 : 1) : item.answer;
       appEl.querySelectorAll(".opt").forEach((btn) => {
         btn.onclick = () => {
           if (state.answered) return;
@@ -513,21 +601,7 @@
             else if (i === chosen) b.classList.add("ko");
           });
 
-          const isLast = state.index + 1 >= q.questions.length;
-          document.getElementById("feedback").innerHTML = `
-            <p class="expl">${isOk ? "Bravo !" : "Pas tout à fait."} ${item.explanation || ""}</p>
-            <button class="btn" style="background:${sub.color};" id="nextBtn">
-              ${isLast ? "Voir mon score" : "Question suivante"}
-            </button>
-          `;
-          document.getElementById("nextBtn").onclick = () => {
-            if (isLast) finishQuiz();
-            else {
-              state.index++;
-              state.answered = false;
-              renderQuestion();
-            }
-          };
+          showNext(isOk);
         };
       });
     }
@@ -566,7 +640,6 @@
       document.getElementById("homeBtn").onclick = renderHome;
     }
 
-    /* Éditeur parent */
     function getSavedPin() {
       return localStorage.getItem("parent_pin") || "1234";
     }
@@ -576,16 +649,11 @@
       const div = document.createElement("div");
       div.className = "q-box";
       div.dataset.type = type;
-      div.innerHTML = `
-        <div class="q-head">
-          <strong>Question ${idx} (${type === "tf" ? "Vrai / Faux" : "QCM"})</strong>
-          <button type="button" class="btn danger small remove-q">Supprimer</button>
-        </div>
-        <div class="field">
-          <label>Énoncé</label>
-          <input type="text" class="q-text" required placeholder="Écris la question..." />
-        </div>
-        ${type === "mcq" ? `
+      const labelType = type === "tf" ? "Vrai / Faux" : type === "input" ? "Réponse libre" : "QCM";
+
+      let body = "";
+      if (type === "mcq") {
+        body = `
           <div class="row-2">
             <div class="field"><label>Choix 1</label><input type="text" class="q-opt" required /></div>
             <div class="field"><label>Choix 2</label><input type="text" class="q-opt" required /></div>
@@ -601,7 +669,9 @@
               <option value="3">Choix 4</option>
             </select>
           </div>
-        ` : `
+        `;
+      } else if (type === "tf") {
+        body = `
           <div class="field">
             <label>Bonne réponse</label>
             <select class="q-ans">
@@ -609,7 +679,26 @@
               <option value="false">Faux</option>
             </select>
           </div>
-        `}
+        `;
+      } else {
+        body = `
+          <div class="field">
+            <label>Bonne réponse attendue (au clavier)</label>
+            <input type="text" class="q-ans-input" required placeholder="Ex. 12" />
+          </div>
+        `;
+      }
+
+      div.innerHTML = `
+        <div class="q-head">
+          <strong>Question ${idx} (${labelType})</strong>
+          <button type="button" class="btn danger small remove-q">Supprimer</button>
+        </div>
+        <div class="field">
+          <label>Énoncé</label>
+          <input type="text" class="q-text" required placeholder="Écris la question..." />
+        </div>
+        ${body}
         <div class="field">
           <label>Explication (optionnel)</label>
           <input type="text" class="q-expl" placeholder="Courte explication affichée après réponse" />
@@ -674,6 +763,7 @@
 
     document.getElementById("addMcqBtn").onclick = () => addQuestionBlock("mcq");
     document.getElementById("addTfBtn").onclick = () => addQuestionBlock("tf");
+    document.getElementById("addInputBtn").onclick = () => addQuestionBlock("input");
 
     quizFormEl.onsubmit = async (e) => {
       e.preventDefault();
@@ -696,6 +786,14 @@
             type: "tf",
             question,
             answer: box.querySelector(".q-ans").value === "true",
+            explanation
+          };
+        }
+        if (type === "input") {
+          return {
+            type: "input",
+            question,
+            answer: box.querySelector(".q-ans-input").value.trim(),
             explanation
           };
         }
