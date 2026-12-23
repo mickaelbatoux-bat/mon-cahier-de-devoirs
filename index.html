@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mon cahier de devoirs — Quiz</title>
+  <style>
+    :root {
+      --bg: #FAF7F2;
+      --card: #FFFFFF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --accent: #B45309;
+      --ok: #047857;
+      --ko: #B91C1C;
+      --border: #E5E7EB;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sync-badge {
+      font-size: 0.85rem; padding: 6px 12px; border-radius: 999px;
+      background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .pill {
+      display: inline-block; font-size: 0.75rem; font-weight: 600;
+      padding: 3px 9px; border-radius: 999px; background: #F3F4F6; margin-bottom: 8px;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 10px;
+      padding: 10px 14px; font-weight: 600; font-size: 0.95rem;
+      background: var(--accent); color: #fff;
+    }
+    button.secondary { background: #E5E7EB; color: var(--text); }
+    .opt {
+      display: block; width: 100%; text-align: left; margin: 8px 0;
+      background: #F9FAFB; color: var(--text); border: 1px solid var(--border);
+    }
+    .opt.ok { background: #D1FAE5; border-color: var(--ok); color: #064E3B; }
+    .opt.ko { background: #FEE2E2; border-color: var(--ko); color: #7F1D1D; }
+    .expl { margin-top: 10px; color: var(--muted); font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Mon cahier de devoirs</h1>
+        <div id="profileLabel" style="color:var(--muted);font-size:0.9rem;">Profil : mon-fils</div>
+      </div>
+      <div id="syncStatus" class="sync-badge">Connexion Firestore...</div>
+    </header>
+
+    <main id="app"></main>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBtbwRRKrSC3bKsg1DYsc5BUNmC0y1tb8A",
+      authDomain: "mon-cahier-de-devoirs.firebaseapp.com",
+      projectId: "mon-cahier-de-devoirs",
+      storageBucket: "mon-cahier-de-devoirs.firebasestorage.app",
+      messagingSenderId: "12609398884",
+      appId: "1:12609398884:web:d87727361272d9e10cd771"
+    };
+
+    const PROFILE_ID = "mon-fils";
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const scoreDocRef = doc(db, "scores", PROFILE_ID);
+
+    const state = {
+      subjects: [],
+      quizzes: [],
+      bestScores: {},
+      currentQuiz: null,
+      index: 0,
+      score: 0,
+      answered: false
+    };
+
+    const appEl = document.getElementById("app");
+    const syncEl = document.getElementById("syncStatus");
+
+    function setSync(text, ok = false) {
+      syncEl.textContent = text;
+      syncEl.style.background = ok ? "#D1FAE5" : "#FEF3C7";
+      syncEl.style.color = ok ? "#065F46" : "#92400E";
+    }
+
+    async function loadCatalog() {
+      const localScores = JSON.parse(localStorage.getItem("quiz_scores") || "{}");
+      state.bestScores = localScores;
+
+      try {
+        const res = await fetch("./data/quizzes.json", { cache: "no-store" });
+        const data = await res.json();
+        state.subjects = data.subjects || [];
+        state.quizzes = data.quizzes || [];
+      } catch {
+        state.subjects = [{ id: "histoire", name: "Histoire", color: "#B45309" }];
+        state.quizzes = [];
+      }
+
+      onSnapshot(
+        scoreDocRef,
+        (snap) => {
+          if (snap.exists()) {
+            const remote = snap.data().bestScores || {};
+            const merged = { ...state.bestScores };
+            for (const [k, v] of Object.entries(remote)) {
+              merged[k] = Math.max(merged[k] || 0, v);
+            }
+            state.bestScores = merged;
+            localStorage.setItem("quiz_scores", JSON.stringify(merged));
+          }
+          setSync("Scores synchronisés", true);
+          if (!state.currentQuiz) renderHome();
+        },
+        () => setSync("Hors ligne (local)")
+      );
+
+      renderHome();
+    }
+
+    function subjectName(id) {
+      return state.subjects.find((s) => s.id === id)?.name || id;
+    }
+
+    function renderHome() {
+      state.currentQuiz = null;
+      appEl.innerHTML = `
+        <div class="grid">
+          ${state.quizzes.map((q) => {
+            const best = state.bestScores[q.id];
+            return `
+              <div class="card">
+                <span class="pill">${subjectName(q.subjectId)} • ${q.level || ""}</span>
+                <h2 style="margin:0 0 8px;font-size:1.1rem;">${q.title}</h2>
+                <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem;">
+                  ${q.questions.length} questions
+                  ${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}
+                </p>
+                <button data-start="${q.id}">Commencer</button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+      appEl.querySelectorAll("[data-start]").forEach((btn) => {
+        btn.onclick = () => startQuiz(btn.dataset.start);
+      });
+    }
+
+    function startQuiz(id) {
+      state.currentQuiz = state.quizzes.find((q) => q.id === id);
+      state.index = 0;
+      state.score = 0;
+      state.answered = false;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = state.currentQuiz;
+      const item = q.questions[state.index];
+      const options = item.type === "tf" ? ["Vrai", "Faux"] : item.options;
+      const correctIdx = item.type === "tf" ? (item.answer ? 0 : 1) : item.answer;
+
+      appEl.innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:var(--muted);font-size:0.9rem;">
+            <span>${q.title}</span>
+            <span>Question ${state.index + 1} / ${q.questions.length}</span>
+          </div>
+          <h2 style="margin:0 0 14px;font-size:1.2rem;">${item.question}</h2>
+          ${options.map((opt, i) => `<button class="opt" data-i="${i}">${opt}</button>`).join("")}
+          <div id="feedback"></div>
+        </div>
+      `;
+
+      appEl.querySelectorAll(".opt").forEach((btn) => {
+        btn.onclick = () => {
+          if (state.answered) return;
+          state.answered = true;
+          const chosen = Number(btn.dataset.i);
+          const isOk = chosen === correctIdx;
+          if (isOk) state.score++;
+
+          appEl.querySelectorAll(".opt").forEach((b, i) => {
+            if (i === correctIdx) b.classList.add("ok");
+            else if (i === chosen) b.classList.add("ko");
+          });
+
+          const isLast = state.index + 1 >= q.questions.length;
+          document.getElementById("feedback").innerHTML = `
+            <p class="expl">${isOk ? "Bravo !" : "Pas tout à fait."} ${item.explanation || ""}</p>
+            <button id="nextBtn">${isLast ? "Voir mon score" : "Question suivante"}</button>
+          `;
+          document.getElementById("nextBtn").onclick = () => {
+            if (isLast) finishQuiz();
+            else {
+              state.index++;
+              state.answered = false;
+              renderQuestion();
+            }
+          };
+        };
+      });
+    }
+
+    async function finishQuiz() {
+      const q = state.currentQuiz;
+      const prevBest = state.bestScores[q.id] || 0;
+      const newBest = Math.max(prevBest, state.score);
+      state.bestScores[q.id] = newBest;
+      localStorage.setItem("quiz_scores", JSON.stringify(state.bestScores));
+
+      setSync("Enregistrement...");
+      try {
+        const snap = await getDoc(scoreDocRef);
+        const currentRemote = snap.exists() ? (snap.data().bestScores || {}) : {};
+        currentRemote[q.id] = Math.max(currentRemote[q.id] || 0, newBest);
+        await setDoc(scoreDocRef, { bestScores: currentRemote, updatedAt: Date.now() }, { merge: true });
+        setSync("Scores synchronisés", true);
+      } catch {
+        setSync("Sauvegardé en local");
+      }
+
+      appEl.innerHTML = `
+        <div class="card">
+          <h2 style="margin-top:0;">Quiz terminé !</h2>
+          <p style="font-size:1.15rem;">Score : <strong>${state.score} / ${q.questions.length}</strong></p>
+          <p style="color:var(--muted);">Meilleur score enregistré : <strong>${newBest} / ${q.questions.length}</strong></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="replayBtn">Rejouer</button>
+            <button class="secondary" id="homeBtn">Retour aux matières</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("replayBtn").onclick = () => startQuiz(q.id);
+      document.getElementById("homeBtn").onclick = renderHome;
+    }
+
+    loadCatalog();
+  </script>
+</body>
+</html>
