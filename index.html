@@ -138,6 +138,57 @@
     .answer-input.ok { border-color: var(--ok); background: #D1FAE5; color: #064E3B; }
     .answer-input.ko { border-color: var(--ko); background: #FEE2E2; color: #7F1D1D; }
 
+    /* Atelier tables de multiplication avancé */
+    .picker-panel {
+      background: #FAF8F4;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-top: 10px;
+    }
+    .table-chips {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .chip-btn {
+      cursor: pointer;
+      border: 2px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 1rem;
+      min-width: 72px;
+    }
+    .chip-btn.active {
+      border-color: var(--ok);
+      background: #D1FAE5;
+      color: #064E3B;
+    }
+    .chip-btn.mixed.active {
+      border-color: var(--accent);
+      background: #FEF3C7;
+      color: #92400E;
+    }
+    .count-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin-bottom: 16px;
+    }
+    .progress-bar-wrap {
+      width: 100%; height: 8px; background: #EAE4D8;
+      border-radius: 999px; overflow: hidden; margin-bottom: 14px;
+    }
+    .progress-bar-fill {
+      height: 100%; background: var(--ok); transition: width 0.25s ease;
+    }
+    .recap-table {
+      width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem;
+    }
+    .recap-table th, .recap-table td {
+      border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left;
+    }
+
     .expl { margin-top: 10px; color: var(--muted); font-size: 0.94rem; }
     .empty { color: var(--muted); padding: 24px 0; text-align: center; }
 
@@ -263,6 +314,9 @@
     const scoreDocRef = doc(db, "scores", PROFILE_ID);
     const customQuizzesDocRef = doc(db, "customQuizzes", PROFILE_ID);
 
+    const ALLOWED_TABLES = [1, 2, 3, 4, 5, 6, 8, 9];
+    const MULT_QUIZ_ID = "tables-multiplication-avance";
+
     const state = {
       subjects: [],
       baseQuizzes: [],
@@ -274,7 +328,8 @@
       index: 0,
       score: 0,
       answered: false,
-      unlocked: false
+      unlocked: false,
+      multSession: null
     };
 
     const appEl = document.getElementById("app");
@@ -335,7 +390,7 @@
             localStorage.setItem("quiz_scores", JSON.stringify(merged));
           }
           setSync("Scores synchronisés", true);
-          if (!state.currentQuiz) renderHome();
+          if (!state.currentQuiz && !state.multSession) renderHome();
         },
         () => setSync("Hors ligne (local)")
       );
@@ -348,7 +403,7 @@
             state.customQuizzes = list;
             localStorage.setItem("custom_quizzes", JSON.stringify(list));
             rebuildQuizzes();
-            if (!state.currentQuiz) renderHome();
+            if (!state.currentQuiz && !state.multSession) renderHome();
           }
         },
         () => {}
@@ -404,6 +459,7 @@
         btn.onclick = () => {
           state.activeSubject = btn.dataset.tab;
           state.currentQuiz = null;
+          state.multSession = null;
           renderHome();
         };
       });
@@ -411,6 +467,7 @@
 
     function renderHome() {
       state.currentQuiz = null;
+      state.multSession = null;
       renderStats();
       renderTabs();
 
@@ -429,9 +486,14 @@
         <div class="grid">
           ${filtered.map((q) => {
             const sub = getSubject(q.subjectId);
+            const isMult = q.mode === "multiplication_lab" || q.id === MULT_QUIZ_ID;
             const best = state.bestScores[q.id];
-            const isPerfect = best !== undefined && best === q.questions.length;
+            const isPerfect = !isMult && best !== undefined && best === q.questions.length;
             const isCustom = customSet.has(q.id);
+            const metaText = isMult
+              ? `Tables 1, 2, 3, 4, 5, 6, 8, 9 ou mélangé • Clavier${best !== undefined ? ` • Record : <strong>${best}</strong>` : ""}`
+              : `${q.questions.length} questions${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}${isCustom ? " • <em>Ajouté en ligne</em>" : ""}`;
+
             return `
               <div class="card" style="border-left-color:${sub.color};">
                 <div>
@@ -440,19 +502,15 @@
                       ${sub.icon || ""} ${sub.name}${q.level ? " • " + q.level : ""}
                     </span>
                     <span class="status ${best !== undefined ? "done" : ""}">
-                      ${isPerfect ? "⭐ Réussi" : best !== undefined ? "Fait" : "À faire"}
+                      ${isMult ? "⌨️ Atelier" : isPerfect ? "⭐ Réussi" : best !== undefined ? "Fait" : "À faire"}
                     </span>
                   </div>
                   <h2>${q.title}</h2>
-                  <p class="meta">
-                    ${q.questions.length} questions
-                    ${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}
-                    ${isCustom ? " • <em>Ajouté en ligne</em>" : ""}
-                  </p>
+                  <p class="meta">${metaText}</p>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <button class="btn" style="flex:1;background:${sub.color};" data-start="${q.id}">
-                    ${best !== undefined ? "Rejouer" : "Commencer"}
+                    ${isMult ? "Choisir la table" : best !== undefined ? "Rejouer" : "Commencer"}
                   </button>
                   ${isCustom ? `<button class="btn danger small" data-del="${q.id}" title="Supprimer ce quiz">✕</button>` : ""}
                 </div>
@@ -463,7 +521,15 @@
       `;
 
       appEl.querySelectorAll("[data-start]").forEach((btn) => {
-        btn.onclick = () => startQuiz(btn.dataset.start);
+        btn.onclick = () => {
+          const id = btn.dataset.start;
+          const q = state.quizzes.find((item) => item.id === id);
+          if (q && (q.mode === "multiplication_lab" || q.id === MULT_QUIZ_ID)) {
+            openMultiplicationPicker(q);
+          } else {
+            startQuiz(id);
+          }
+        };
       });
 
       appEl.querySelectorAll("[data-del]").forEach((btn) => {
@@ -485,7 +551,295 @@
       });
     }
 
+    /* Atelier Tables de multiplication avancé */
+    function openMultiplicationPicker(quizObj) {
+      const sub = getSubject(quizObj.subjectId);
+      const selectedMode = state.multSession?.mode ?? "mixed";
+      const selectedCount = state.multSession?.count ?? 10;
+
+      appEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+          <button class="btn secondary" id="backHomeBtn">← Retour au classeur</button>
+          <span class="pill" style="background:${sub.bg};color:${sub.color};">⌨️ Saisie clavier uniquement</span>
+        </div>
+        <h2 style="margin:0 0 6px;font-size:1.35rem;">${quizObj.title}</h2>
+        <p class="meta">Choisis <strong>Mélangé</strong> ou une table précise (sans QCM), puis tape chaque réponse au clavier.</p>
+
+        <div class="picker-panel">
+          <div style="font-weight:700;font-size:0.95rem;">1. Mode ou table</div>
+          <div class="table-chips" id="modeChips">
+            <button type="button" class="chip-btn mixed ${selectedMode === "mixed" ? "active" : ""}" data-mode="mixed">
+              🎲 Mélangé
+            </button>
+            ${ALLOWED_TABLES.map((t) => `
+              <button type="button" class="chip-btn ${Number(selectedMode) === t ? "active" : ""}" data-mode="${t}">
+                Table de ${t}
+              </button>
+            `).join("")}
+          </div>
+
+          <div style="font-weight:700;font-size:0.95rem;">2. Nombre de calculs</div>
+          <div class="count-row" id="countChips">
+            ${[8, 10, 16, 20].map((n) => `
+              <button type="button" class="btn ${selectedCount === n ? "" : "secondary"} small" data-count="${n}">
+                ${n} calculs
+              </button>
+            `).join("")}
+          </div>
+
+          <button type="button" class="btn" style="background:${sub.color};" id="startMultBtn">
+            Démarrer l'entraînement
+          </button>
+        </div>
+      `;
+
+      document.getElementById("backHomeBtn").onclick = renderHome;
+
+      let currentMode = selectedMode;
+      let currentCount = selectedCount;
+
+      appEl.querySelectorAll("#modeChips .chip-btn").forEach((btn) => {
+        btn.onclick = () => {
+          currentMode = btn.dataset.mode === "mixed" ? "mixed" : Number(btn.dataset.mode);
+          appEl.querySelectorAll("#modeChips .chip-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        };
+      });
+
+      appEl.querySelectorAll("#countChips [data-count]").forEach((btn) => {
+        btn.onclick = () => {
+          currentCount = Number(btn.dataset.count);
+          appEl.querySelectorAll("#countChips [data-count]").forEach((b) => {
+            b.className = "btn secondary small";
+          });
+          btn.className = "btn small";
+        };
+      });
+
+      document.getElementById("startMultBtn").onclick = () => {
+        startMultiplicationSession(quizObj, currentMode, currentCount);
+      };
+    }
+
+    function generateMultiplicationQuestions(mode, count) {
+      const questions = [];
+      const multipliers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+      if (mode !== "mixed") {
+        const tableNum = Number(mode);
+        const pool = [];
+        for (const m of multipliers) {
+          pool.push({ a: tableNum, b: m });
+        }
+        // Mélange du pool de la table
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        for (let i = 0; i < count; i++) {
+          const pair = pool[i % pool.length];
+          const swap = Math.random() < 0.5;
+          const a = swap ? pair.b : pair.a;
+          const b = swap ? pair.a : pair.b;
+          questions.push({
+            a,
+            b,
+            answer: a * b,
+            question: `${a} × ${b} = ?`
+          });
+        }
+        return questions;
+      }
+
+      const seen = new Set();
+      let safety = 0;
+      while (questions.length < count && safety < 200) {
+        safety++;
+        const t = ALLOWED_TABLES[Math.floor(Math.random() * ALLOWED_TABLES.length)];
+        const m = multipliers[Math.floor(Math.random() * multipliers.length)];
+        const swap = Math.random() < 0.5;
+        const a = swap ? m : t;
+        const b = swap ? t : m;
+        const key = `${a}x${b}`;
+        if (seen.has(key) && count <= 40) continue;
+        seen.add(key);
+        questions.push({
+          a,
+          b,
+          answer: a * b,
+          question: `${a} × ${b} = ?`
+        });
+      }
+      return questions;
+    }
+
+    function startMultiplicationSession(quizObj, mode, count) {
+      state.currentQuiz = quizObj;
+      state.multSession = {
+        quizId: quizObj.id,
+        mode,
+        count,
+        questions: generateMultiplicationQuestions(mode, count),
+        index: 0,
+        score: 0,
+        answered: false,
+        history: []
+      };
+      renderMultiplicationQuestion();
+    }
+
+    function renderMultiplicationQuestion() {
+      const s = state.multSession;
+      const q = state.currentQuiz;
+      const sub = getSubject(q.subjectId);
+      const item = s.questions[s.index];
+      const modeLabel = s.mode === "mixed" ? "Mélangé (1,2,3,4,5,6,8,9)" : `Table de ${s.mode}`;
+      const pct = Math.round(((s.index + (s.answered ? 1 : 0)) / s.questions.length) * 100);
+
+      appEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <button class="btn secondary small" id="changeTableBtn">← Changer de table</button>
+          <span class="pill" style="background:${sub.bg};color:${sub.color};">
+            ${modeLabel} • Question ${s.index + 1} / ${s.questions.length}
+          </span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:${pct}%;background:${sub.color};"></div>
+        </div>
+        <h2 style="margin:0 0 12px;font-size:1.75rem;">${item.question}</h2>
+        <div class="input-answer-row">
+          <input type="text" inputmode="numeric" autocomplete="off" class="answer-input" id="multInput" placeholder="Tape le résultat..." />
+          <button type="button" class="btn" style="background:${sub.color};" id="multValidateBtn">Valider</button>
+        </div>
+        <div id="multFeedback"></div>
+      `;
+
+      document.getElementById("changeTableBtn").onclick = () => openMultiplicationPicker(q);
+
+      const inputEl = document.getElementById("multInput");
+      const validateBtn = document.getElementById("multValidateBtn");
+      inputEl.focus();
+
+      const check = () => {
+        if (s.answered) return;
+        const raw = inputEl.value.trim();
+        if (!raw) {
+          inputEl.focus();
+          return;
+        }
+        s.answered = true;
+        inputEl.disabled = true;
+        validateBtn.disabled = true;
+
+        const parsed = Number(raw.replace(",", "."));
+        const isOk = Number.isFinite(parsed) && parsed === item.answer;
+        if (isOk) s.score++;
+
+        s.history.push({
+          question: `${item.a} × ${item.b}`,
+          given: raw,
+          expected: item.answer,
+          isOk
+        });
+
+        inputEl.classList.add(isOk ? "ok" : "ko");
+        const isLast = s.index + 1 >= s.questions.length;
+
+        document.getElementById("multFeedback").innerHTML = `
+          <p class="expl">
+            ${isOk
+              ? "Bravo !"
+              : `Pas tout à fait. Réponse attendue : <strong>${item.answer}</strong> (${item.a} × ${item.b} = ${item.answer}).`}
+          </p>
+          <button type="button" class="btn" style="background:${sub.color};" id="multNextBtn">
+            ${isLast ? "Voir mon bilan" : "Calcul suivant"}
+          </button>
+        `;
+
+        const nextBtn = document.getElementById("multNextBtn");
+        nextBtn.focus();
+        nextBtn.onclick = () => {
+          if (isLast) finishMultiplicationSession();
+          else {
+            s.index++;
+            s.answered = false;
+            renderMultiplicationQuestion();
+          }
+        };
+      };
+
+      validateBtn.onclick = check;
+      inputEl.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          check();
+        }
+      };
+    }
+
+    async function finishMultiplicationSession() {
+      const s = state.multSession;
+      const q = state.currentQuiz;
+      const sub = getSubject(q.subjectId);
+      const modeLabel = s.mode === "mixed" ? "Mélangé" : `Table de ${s.mode}`;
+      const scoreKey = `${q.id}_${s.mode}`;
+
+      const prevBest = state.bestScores[scoreKey] || 0;
+      const newBest = Math.max(prevBest, s.score);
+      state.bestScores[scoreKey] = newBest;
+      state.bestScores[q.id] = Math.max(state.bestScores[q.id] || 0, newBest);
+      localStorage.setItem("quiz_scores", JSON.stringify(state.bestScores));
+
+      setSync("Enregistrement...");
+      try {
+        const snap = await getDoc(scoreDocRef);
+        const currentRemote = snap.exists() ? (snap.data().bestScores || {}) : {};
+        currentRemote[scoreKey] = Math.max(currentRemote[scoreKey] || 0, newBest);
+        currentRemote[q.id] = Math.max(currentRemote[q.id] || 0, newBest);
+        await setDoc(scoreDocRef, { bestScores: currentRemote, updatedAt: Date.now() }, { merge: true });
+        setSync("Scores synchronisés", true);
+      } catch {
+        setSync("Sauvegardé en local");
+      }
+
+      const rows = s.history.map((h) => `
+        <tr>
+          <td><strong>${h.question}</strong></td>
+          <td style="color:${h.isOk ? "var(--ok)" : "var(--ko)"};font-weight:700;">${h.given}</td>
+          <td>${h.expected}</td>
+          <td>${h.isOk ? "✅" : "❌"}</td>
+        </tr>
+      `).join("");
+
+      appEl.innerHTML = `
+        <div>
+          <h2 style="margin-top:0;">Bilan — ${modeLabel}</h2>
+          <p style="font-size:1.25rem;">Score : <strong>${s.score} / ${s.questions.length}</strong></p>
+          <p style="color:var(--muted);">Meilleur score (${modeLabel}) : <strong>${newBest} / ${s.questions.length}</strong></p>
+
+          <table class="recap-table">
+            <thead>
+              <tr><th>Calcul</th><th>Ta réponse</th><th>Résultat</th><th></th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+            <button class="btn" style="background:${sub.color};" id="replayMultBtn">Refaire ${modeLabel}</button>
+            <button class="btn secondary" id="pickerMultBtn">Choisir une autre table</button>
+            <button class="btn secondary" id="homeMultBtn">Retour au classeur</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("replayMultBtn").onclick = () => startMultiplicationSession(q, s.mode, s.count);
+      document.getElementById("pickerMultBtn").onclick = () => openMultiplicationPicker(q);
+      document.getElementById("homeMultBtn").onclick = renderHome;
+    }
+
+    /* Quiz classiques */
     function startQuiz(id) {
+      state.multSession = null;
       state.currentQuiz = state.quizzes.find((q) => q.id === id);
       state.index = 0;
       state.score = 0;

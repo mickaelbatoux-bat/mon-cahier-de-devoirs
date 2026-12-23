@@ -101,36 +101,22 @@
       ]
     },
     {
-      "id": "tables-multiplication-ce1",
-      "title": "Tables de 2, 3 et 5",
+      "id": "tables-multiplication-avance",
+      "title": "Tables de multiplication (Atelier avancé)",
       "subjectId": "maths",
-      "level": "CE1",
-      "questions": [
-        {
-          "type": "input",
-          "question": "Combien font 3 × 4 ?",
-          "answer": "12",
-          "explanation": "3 × 4 = 4 + 4 + 4 = 12."
-        },
-        {
-          "type": "input",
-          "question": "Combien font 5 × 6 ?",
-          "answer": "30",
-          "explanation": "5 × 6 = 30."
-        },
-        {
-          "type": "input",
-          "question": "Combien font 2 × 7 ?",
-          "answer": "14",
-          "explanation": "2 × 7 = 14."
-        },
-        {
-          "type": "input",
-          "question": "Combien font 3 × 8 ?",
-          "answer": "24",
-          "explanation": "3 × 8 = 24."
-        }
-      ]
+      "level": "CM1",
+      "mode": "multiplication_lab",
+      "tables": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ],
+      "questions": []
     }
   ]
 }
