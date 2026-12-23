@@ -218,6 +218,13 @@
     }
     .q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .hint { font-size: 0.82rem; color: var(--muted); }
+    .import-box {
+      background: #FEF3C7;
+      border: 1px dashed #D97706;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
   </style>
 </head>
 <body>
@@ -259,37 +266,51 @@
         <div id="pinMsg" class="hint" style="margin-top:8px;color:#B91C1C;"></div>
       </div>
 
-      <form id="quizForm" style="display:none;">
-        <div class="row-2">
-          <div class="field">
-            <label for="qSubject">Matière</label>
-            <select id="qSubject"></select>
+      <div id="editorContent" style="display:none;">
+        <!-- Import rapide en un seul copier-coller -->
+        <div class="import-box">
+          <div style="font-weight:700;font-size:0.95rem;margin-bottom:6px;">⚡ Importer un quiz en un seul copier-coller (JSON)</div>
+          <div class="hint" style="margin-bottom:8px;">Colle le bloc JSON du quiz ici puis clique sur <strong>Importer ce quiz</strong>.</div>
+          <textarea id="jsonImportInput" rows="5" style="width:100%;padding:8px;border-radius:8px;border:1px solid #D97706;font-family:monospace;font-size:0.85rem;" placeholder='{ "title": "Les masses", "subjectId": "maths", "level": "CM1", "questions": [ ... ] }'></textarea>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+            <button type="button" class="btn small" id="importJsonBtn">Importer ce quiz</button>
+            <span id="importMsg" class="hint"></span>
           </div>
-          <div class="field">
-            <label for="qLevel">Niveau</label>
-            <input type="text" id="qLevel" value="CM1" placeholder="CE1, CM1, CM2..." />
+        </div>
+
+        <form id="quizForm">
+          <div style="font-weight:700;font-size:0.95rem;margin-bottom:8px;">Ou créer manuellement :</div>
+          <div class="row-2">
+            <div class="field">
+              <label for="qSubject">Matière</label>
+              <select id="qSubject"></select>
+            </div>
+            <div class="field">
+              <label for="qLevel">Niveau</label>
+              <input type="text" id="qLevel" value="CM1" placeholder="CE1, CM1, CM2..." />
+            </div>
           </div>
-        </div>
 
-        <div class="field">
-          <label for="qTitle">Titre de la leçon</label>
-          <input type="text" id="qTitle" required placeholder="Ex. Les états de l'eau" />
-        </div>
+          <div class="field">
+            <label for="qTitle">Titre de la leçon</label>
+            <input type="text" id="qTitle" required placeholder="Ex. Les états de l'eau" />
+          </div>
 
-        <div id="questionsContainer"></div>
+          <div id="questionsContainer"></div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-          <button type="button" class="btn secondary small" id="addMcqBtn">+ Question QCM</button>
-          <button type="button" class="btn secondary small" id="addTfBtn">+ Question Vrai / Faux</button>
-          <button type="button" class="btn secondary small" id="addInputBtn">+ Question Réponse libre</button>
-        </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="btn secondary small" id="addMcqBtn">+ Question QCM</button>
+            <button type="button" class="btn secondary small" id="addTfBtn">+ Question Vrai / Faux</button>
+            <button type="button" class="btn secondary small" id="addInputBtn">+ Question Réponse libre</button>
+          </div>
 
-        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn secondary" id="lockBtn">Verrouiller</button>
-          <button type="submit" class="btn">Publier dans le classeur</button>
-        </div>
-        <div id="formMsg" class="hint" style="margin-top:8px;"></div>
-      </form>
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn secondary" id="lockBtn">Verrouiller</button>
+            <button type="submit" class="btn">Publier dans le classeur</button>
+          </div>
+          <div id="formMsg" class="hint" style="margin-top:8px;"></div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -339,6 +360,7 @@
 
     const modalEl = document.getElementById("editorModal");
     const pinStepEl = document.getElementById("pinStep");
+    const editorContentEl = document.getElementById("editorContent");
     const quizFormEl = document.getElementById("quizForm");
     const questionsContainerEl = document.getElementById("questionsContainer");
 
@@ -631,7 +653,6 @@
         for (const m of multipliers) {
           pool.push({ a: tableNum, b: m });
         }
-        // Mélange du pool de la table
         for (let i = pool.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -1066,14 +1087,15 @@
       populateSubjectSelect();
       document.getElementById("pinMsg").textContent = "";
       document.getElementById("formMsg").textContent = "";
+      document.getElementById("importMsg").textContent = "";
       if (state.unlocked) {
         pinStepEl.style.display = "none";
-        quizFormEl.style.display = "block";
+        editorContentEl.style.display = "block";
         document.getElementById("modalTitle").textContent = "Nouveau quiz dans le classeur";
         if (!questionsContainerEl.children.length) addQuestionBlock("mcq");
       } else {
         pinStepEl.style.display = "block";
-        quizFormEl.style.display = "none";
+        editorContentEl.style.display = "none";
         document.getElementById("modalTitle").textContent = "Code PIN parent";
       }
       modalEl.classList.add("open");
@@ -1119,15 +1141,75 @@
     document.getElementById("addTfBtn").onclick = () => addQuestionBlock("tf");
     document.getElementById("addInputBtn").onclick = () => addQuestionBlock("input");
 
+    async function publishCustomQuiz(newQuiz, msgEl) {
+      state.customQuizzes = [...state.customQuizzes, newQuiz];
+      localStorage.setItem("custom_quizzes", JSON.stringify(state.customQuizzes));
+      rebuildQuizzes();
+      state.activeSubject = newQuiz.subjectId;
+      renderHome();
+
+      msgEl.style.color = "#6B7280";
+      msgEl.textContent = "Enregistrement dans Firestore...";
+      try {
+        await setDoc(customQuizzesDocRef, { items: state.customQuizzes, updatedAt: Date.now() }, { merge: true });
+        msgEl.style.color = "#047857";
+        msgEl.textContent = "Quiz publié et synchronisé !";
+        return true;
+      } catch {
+        msgEl.style.color = "#B45309";
+        msgEl.textContent = "Ajouté en local (vérifie les règles Firestore).";
+        return false;
+      }
+    }
+
+    document.getElementById("importJsonBtn").onclick = async () => {
+      const raw = document.getElementById("jsonImportInput").value.trim();
+      const msgEl = document.getElementById("importMsg");
+      if (!raw) {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = "Colle d'abord le JSON du quiz.";
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = "Format JSON invalide (vérifie les accolades/virgules).";
+        return;
+      }
+      if (!parsed.title || !Array.isArray(parsed.questions) || !parsed.questions.length) {
+        msgEl.style.color = "#B91C1C";
+        msgEl.textContent = "Il faut au moins un titre et une liste 'questions'.";
+        return;
+      }
+      const slug = parsed.title.toLowerCase()
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const newQuiz = {
+        id: parsed.id || `${slug || "quiz"}-${Date.now().toString(36)}`,
+        title: parsed.title,
+        subjectId: parsed.subjectId || "maths",
+        level: parsed.level || "CM1",
+        questions: parsed.questions
+      };
+      const ok = await publishCustomQuiz(newQuiz, msgEl);
+      if (ok) {
+        document.getElementById("jsonImportInput").value = "";
+        setTimeout(() => modalEl.classList.remove("open"), 700);
+      }
+    };
+
     quizFormEl.onsubmit = async (e) => {
       e.preventDefault();
       const subjectId = document.getElementById("qSubject").value;
       const level = document.getElementById("qLevel").value.trim() || "CM1";
       const title = document.getElementById("qTitle").value.trim();
       const qBoxes = [...questionsContainerEl.querySelectorAll(".q-box")];
+      const msgEl = document.getElementById("formMsg");
 
       if (!title || !qBoxes.length) {
-        document.getElementById("formMsg").textContent = "Ajoute un titre et au moins une question.";
+        msgEl.textContent = "Ajoute un titre et au moins une question.";
         return;
       }
 
@@ -1172,22 +1254,12 @@
         questions
       };
 
-      state.customQuizzes = [...state.customQuizzes, newQuiz];
-      localStorage.setItem("custom_quizzes", JSON.stringify(state.customQuizzes));
-      rebuildQuizzes();
-      state.activeSubject = subjectId;
-      renderHome();
-
-      document.getElementById("formMsg").textContent = "Enregistrement dans Firestore...";
-      try {
-        await setDoc(customQuizzesDocRef, { items: state.customQuizzes, updatedAt: Date.now() }, { merge: true });
-        document.getElementById("formMsg").textContent = "Quiz publié et synchronisé !";
+      const ok = await publishCustomQuiz(newQuiz, msgEl);
+      if (ok) {
         quizFormEl.reset();
         questionsContainerEl.innerHTML = "";
         addQuestionBlock("mcq");
         setTimeout(() => modalEl.classList.remove("open"), 700);
-      } catch {
-        document.getElementById("formMsg").textContent = "Ajouté en local (vérifie les règles Firestore).";
       }
     };
 
