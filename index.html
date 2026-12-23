@@ -3,72 +3,146 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mon cahier de devoirs — Quiz</title>
+  <title>Mon classeur de devoirs</title>
   <style>
     :root {
-      --bg: #FAF7F2;
-      --card: #FFFFFF;
+      --bg: #F4EFE6;
+      --paper: #FFFDF9;
       --text: #1F2937;
       --muted: #6B7280;
+      --border: #E5E0D5;
       --accent: #B45309;
       --ok: #047857;
       --ko: #B91C1C;
-      --border: #E5E7EB;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       padding: 16px;
     }
-    .wrap { max-width: 820px; margin: 0 auto; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+
+    /* En-tête du classeur */
     header {
       display: flex; flex-wrap: wrap; gap: 12px;
       align-items: center; justify-content: space-between;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
-    h1 { margin: 0; font-size: 1.5rem; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
     .sync-badge {
-      font-size: 0.85rem; padding: 6px 12px; border-radius: 999px;
+      font-size: 0.85rem; font-weight: 600;
+      padding: 6px 12px; border-radius: 999px;
       background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;
     }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+
+    /* Barre de progression globale */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 18px;
+    }
+    .stat {
+      background: var(--paper); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+
+    /* Intercalaires de matières */
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      margin-bottom: -1px; position: relative; z-index: 2;
+      padding-left: 6px;
+    }
+    .tab {
+      border: 1px solid var(--border);
+      border-bottom: none;
+      background: #EAE4D8;
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px 12px 0 0;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tab.active {
+      background: var(--paper);
+      padding-bottom: 12px;
+      box-shadow: 0 -2px 6px rgba(0,0,0,0.03);
+    }
+
+    /* Feuille principale du classeur */
+    .binder-sheet {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 0 16px 16px 16px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+      min-height: 260px;
+    }
+
+    /* Grille de quiz */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 16px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-left: 6px solid var(--accent);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
     }
     .pill {
-      display: inline-block; font-size: 0.75rem; font-weight: 600;
-      padding: 3px 9px; border-radius: 999px; background: #F3F4F6; margin-bottom: 8px;
+      display: inline-block; font-size: 0.75rem; font-weight: 700;
+      padding: 3px 9px; border-radius: 999px;
     }
-    button {
+    .status {
+      font-size: 0.78rem; font-weight: 600; color: var(--muted);
+    }
+    .status.done { color: var(--ok); }
+    .card h2 { margin: 8px 0 4px; font-size: 1.08rem; }
+    .meta { margin: 0; color: var(--muted); font-size: 0.88rem; }
+
+    button.btn {
       cursor: pointer; border: none; border-radius: 10px;
       padding: 10px 14px; font-weight: 600; font-size: 0.95rem;
       background: var(--accent); color: #fff;
     }
-    button.secondary { background: #E5E7EB; color: var(--text); }
+    button.btn.secondary { background: #E5E7EB; color: var(--text); }
+
+    /* Vue Quiz */
     .opt {
       display: block; width: 100%; text-align: left; margin: 8px 0;
+      padding: 12px 14px; border-radius: 10px; cursor: pointer;
+      font-size: 0.98rem; font-weight: 500;
       background: #F9FAFB; color: var(--text); border: 1px solid var(--border);
     }
     .opt.ok { background: #D1FAE5; border-color: var(--ok); color: #064E3B; }
     .opt.ko { background: #FEE2E2; border-color: var(--ko); color: #7F1D1D; }
-    .expl { margin-top: 10px; color: var(--muted); font-size: 0.92rem; }
+    .expl { margin-top: 10px; color: var(--muted); font-size: 0.94rem; }
+    .empty { color: var(--muted); padding: 24px 0; text-align: center; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
       <div>
-        <h1>Mon cahier de devoirs</h1>
-        <div id="profileLabel" style="color:var(--muted);font-size:0.9rem;">Profil : mon-fils</div>
+        <h1>📒 Mon classeur de devoirs</h1>
+        <div class="subtitle">Toutes les leçons et scores synchronisés</div>
       </div>
       <div id="syncStatus" class="sync-badge">Connexion Firestore...</div>
     </header>
 
-    <main id="app"></main>
+    <div class="stats" id="statsBar"></div>
+    <nav class="tabs" id="subjectTabs"></nav>
+    <main class="binder-sheet" id="app"></main>
   </div>
 
   <script type="module">
@@ -95,6 +169,7 @@
       subjects: [],
       quizzes: [],
       bestScores: {},
+      activeSubject: "all",
       currentQuiz: null,
       index: 0,
       score: 0,
@@ -102,6 +177,8 @@
     };
 
     const appEl = document.getElementById("app");
+    const tabsEl = document.getElementById("subjectTabs");
+    const statsEl = document.getElementById("statsBar");
     const syncEl = document.getElementById("syncStatus");
 
     function setSync(text, ok = false) {
@@ -110,9 +187,14 @@
       syncEl.style.color = ok ? "#065F46" : "#92400E";
     }
 
+    function getSubject(id) {
+      return state.subjects.find((s) => s.id === id) || {
+        id, name: id, color: "#B45309", bg: "#FEF3C7", icon: "📘"
+      };
+    }
+
     async function loadCatalog() {
-      const localScores = JSON.parse(localStorage.getItem("quiz_scores") || "{}");
-      state.bestScores = localScores;
+      state.bestScores = JSON.parse(localStorage.getItem("quiz_scores") || "{}");
 
       try {
         const res = await fetch("./data/quizzes.json", { cache: "no-store" });
@@ -120,7 +202,7 @@
         state.subjects = data.subjects || [];
         state.quizzes = data.quizzes || [];
       } catch {
-        state.subjects = [{ id: "histoire", name: "Histoire", color: "#B45309" }];
+        state.subjects = [];
         state.quizzes = [];
       }
 
@@ -145,30 +227,101 @@
       renderHome();
     }
 
-    function subjectName(id) {
-      return state.subjects.find((s) => s.id === id)?.name || id;
+    function renderStats() {
+      const total = state.quizzes.length;
+      const done = state.quizzes.filter((q) => state.bestScores[q.id] !== undefined).length;
+      const stars = state.quizzes.reduce((acc, q) => {
+        const best = state.bestScores[q.id];
+        if (best === undefined) return acc;
+        return acc + (best === q.questions.length ? 1 : 0);
+      }, 0);
+
+      statsEl.innerHTML = `
+        <div class="stat">
+          <div class="stat-label">Matières</div>
+          <div class="stat-value">${state.subjects.length}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Quiz complétés</div>
+          <div class="stat-value">${done} / ${total}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Sans-faute (★)</div>
+          <div class="stat-value">${stars} ⭐</div>
+        </div>
+      `;
+    }
+
+    function renderTabs() {
+      const allBtn = `
+        <button class="tab ${state.activeSubject === "all" ? "active" : ""}" data-tab="all">
+          📚 Toutes
+        </button>
+      `;
+      const subjectBtns = state.subjects.map((s) => `
+        <button class="tab ${state.activeSubject === s.id ? "active" : ""}"
+                data-tab="${s.id}"
+                style="${state.activeSubject === s.id ? `border-top: 3px solid ${s.color};` : ""}">
+          ${s.icon || "📘"} ${s.name}
+        </button>
+      `).join("");
+
+      tabsEl.innerHTML = allBtn + subjectBtns;
+      tabsEl.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.onclick = () => {
+          state.activeSubject = btn.dataset.tab;
+          state.currentQuiz = null;
+          renderHome();
+        };
+      });
     }
 
     function renderHome() {
       state.currentQuiz = null;
+      renderStats();
+      renderTabs();
+
+      const filtered = state.activeSubject === "all"
+        ? state.quizzes
+        : state.quizzes.filter((q) => q.subjectId === state.activeSubject);
+
+      if (!filtered.length) {
+        appEl.innerHTML = `<div class="empty">Aucun quiz dans cette matière pour l'instant.</div>`;
+        return;
+      }
+
       appEl.innerHTML = `
         <div class="grid">
-          ${state.quizzes.map((q) => {
+          ${filtered.map((q) => {
+            const sub = getSubject(q.subjectId);
             const best = state.bestScores[q.id];
+            const isPerfect = best !== undefined && best === q.questions.length;
             return `
-              <div class="card">
-                <span class="pill">${subjectName(q.subjectId)} • ${q.level || ""}</span>
-                <h2 style="margin:0 0 8px;font-size:1.1rem;">${q.title}</h2>
-                <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem;">
-                  ${q.questions.length} questions
-                  ${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}
-                </p>
-                <button data-start="${q.id}">Commencer</button>
+              <div class="card" style="border-left-color:${sub.color};">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <span class="pill" style="background:${sub.bg};color:${sub.color};">
+                      ${sub.icon || ""} ${sub.name}${q.level ? " • " + q.level : ""}
+                    </span>
+                    <span class="status ${best !== undefined ? "done" : ""}">
+                      ${isPerfect ? "⭐ Réussi" : best !== undefined ? "Fait" : "À faire"}
+                    </span>
+                  </div>
+                  <h2>${q.title}</h2>
+                  <p class="meta">
+                    ${q.questions.length} questions
+                    ${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}
+                  </p>
+                </div>
+                <button class="btn" style="background:${sub.color};" data-start="${q.id}">
+                  ${best !== undefined ? "Rejouer" : "Commencer"}
+                </button>
               </div>
             `;
           }).join("")}
         </div>
       `;
+
       appEl.querySelectorAll("[data-start]").forEach((btn) => {
         btn.onclick = () => startQuiz(btn.dataset.start);
       });
@@ -184,21 +337,24 @@
 
     function renderQuestion() {
       const q = state.currentQuiz;
+      const sub = getSubject(q.subjectId);
       const item = q.questions[state.index];
       const options = item.type === "tf" ? ["Vrai", "Faux"] : item.options;
       const correctIdx = item.type === "tf" ? (item.answer ? 0 : 1) : item.answer;
 
       appEl.innerHTML = `
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;margin-bottom:10px;color:var(--muted);font-size:0.9rem;">
-            <span>${q.title}</span>
-            <span>Question ${state.index + 1} / ${q.questions.length}</span>
-          </div>
-          <h2 style="margin:0 0 14px;font-size:1.2rem;">${item.question}</h2>
-          ${options.map((opt, i) => `<button class="opt" data-i="${i}">${opt}</button>`).join("")}
-          <div id="feedback"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+          <button class="btn secondary" id="backHomeBtn">← Retour au classeur</button>
+          <span style="color:var(--muted);font-size:0.9rem;">
+            ${sub.icon || ""} ${q.title} — Question ${state.index + 1} / ${q.questions.length}
+          </span>
         </div>
+        <h2 style="margin:0 0 14px;font-size:1.25rem;">${item.question}</h2>
+        ${options.map((opt, i) => `<button class="opt" data-i="${i}">${opt}</button>`).join("")}
+        <div id="feedback"></div>
       `;
+
+      document.getElementById("backHomeBtn").onclick = renderHome;
 
       appEl.querySelectorAll(".opt").forEach((btn) => {
         btn.onclick = () => {
@@ -216,7 +372,9 @@
           const isLast = state.index + 1 >= q.questions.length;
           document.getElementById("feedback").innerHTML = `
             <p class="expl">${isOk ? "Bravo !" : "Pas tout à fait."} ${item.explanation || ""}</p>
-            <button id="nextBtn">${isLast ? "Voir mon score" : "Question suivante"}</button>
+            <button class="btn" style="background:${sub.color};" id="nextBtn">
+              ${isLast ? "Voir mon score" : "Question suivante"}
+            </button>
           `;
           document.getElementById("nextBtn").onclick = () => {
             if (isLast) finishQuiz();
@@ -232,6 +390,7 @@
 
     async function finishQuiz() {
       const q = state.currentQuiz;
+      const sub = getSubject(q.subjectId);
       const prevBest = state.bestScores[q.id] || 0;
       const newBest = Math.max(prevBest, state.score);
       state.bestScores[q.id] = newBest;
@@ -249,13 +408,13 @@
       }
 
       appEl.innerHTML = `
-        <div class="card">
+        <div>
           <h2 style="margin-top:0;">Quiz terminé !</h2>
-          <p style="font-size:1.15rem;">Score : <strong>${state.score} / ${q.questions.length}</strong></p>
+          <p style="font-size:1.2rem;">Score : <strong>${state.score} / ${q.questions.length}</strong></p>
           <p style="color:var(--muted);">Meilleur score enregistré : <strong>${newBest} / ${q.questions.length}</strong></p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <button id="replayBtn">Rejouer</button>
-            <button class="secondary" id="homeBtn">Retour aux matières</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+            <button class="btn" style="background:${sub.color};" id="replayBtn">Rejouer</button>
+            <button class="btn secondary" id="homeBtn">Retour au classeur</button>
           </div>
         </div>
       `;

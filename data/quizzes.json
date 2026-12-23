@@ -1,8 +1,33 @@
 {
   "subjects": [
-    { "id": "histoire", "name": "Histoire", "color": "#B45309" },
-    { "id": "francais", "name": "Français", "color": "#1D4ED8" },
-    { "id": "maths", "name": "Mathématiques", "color": "#047857" }
+    {
+      "id": "histoire",
+      "name": "Histoire",
+      "color": "#B45309",
+      "bg": "#FEF3C7",
+      "icon": "🏰"
+    },
+    {
+      "id": "francais",
+      "name": "Français",
+      "color": "#1D4ED8",
+      "bg": "#DBEAFE",
+      "icon": "📖"
+    },
+    {
+      "id": "maths",
+      "name": "Mathématiques",
+      "color": "#047857",
+      "bg": "#D1FAE5",
+      "icon": "📐"
+    },
+    {
+      "id": "sciences",
+      "name": "Sciences",
+      "color": "#7C3AED",
+      "bg": "#EDE9FE",
+      "icon": "🔬"
+    }
   ],
   "quizzes": [
     {
@@ -14,7 +39,12 @@
         {
           "type": "mcq",
           "question": "Comment s'appelle la cérémonie qui scelle le contrat entre le seigneur et le vassal ?",
-          "options": ["Le sacre", "L'hommage", "La corvée", "L'adoubement"],
+          "options": [
+            "Le sacre",
+            "L'hommage",
+            "La corvée",
+            "L'adoubement"
+          ],
           "answer": 1,
           "explanation": "Le vassal se met au service du seigneur lors d'une cérémonie appelée l'hommage."
         },
@@ -35,6 +65,70 @@
           ],
           "answer": 1,
           "explanation": "Les paysans travaillent les terres, paient des taxes (impôts) et effectuent des corvées."
+        }
+      ]
+    },
+    {
+      "id": "conjugaison-present-ce1",
+      "title": "Le présent des verbes en -er",
+      "subjectId": "francais",
+      "level": "CE1",
+      "questions": [
+        {
+          "type": "mcq",
+          "question": "Quelle est la bonne terminaison ? « Nous chant... »",
+          "options": [
+            "-e",
+            "-es",
+            "-ons",
+            "-ent"
+          ],
+          "answer": 2,
+          "explanation": "Avec « nous », les verbes en -er se terminent par -ons."
+        },
+        {
+          "type": "mcq",
+          "question": "Quelle est la bonne terminaison ? « Tu parl... »",
+          "options": [
+            "-e",
+            "-es",
+            "-ez",
+            "-ent"
+          ],
+          "answer": 1,
+          "explanation": "Avec « tu », il y a toujours un -s : tu parles."
+        }
+      ]
+    },
+    {
+      "id": "tables-multiplication-ce1",
+      "title": "Tables de 2, 3 et 5",
+      "subjectId": "maths",
+      "level": "CE1",
+      "questions": [
+        {
+          "type": "mcq",
+          "question": "Combien font 3 × 4 ?",
+          "options": [
+            "7",
+            "10",
+            "12",
+            "14"
+          ],
+          "answer": 2,
+          "explanation": "3 × 4 = 4 + 4 + 4 = 12."
+        },
+        {
+          "type": "mcq",
+          "question": "Combien font 5 × 6 ?",
+          "options": [
+            "25",
+            "30",
+            "35",
+            "20"
+          ],
+          "answer": 1,
+          "explanation": "5 × 6 = 30."
         }
       ]
     }
