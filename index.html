@@ -23,9 +23,8 @@
       color: var(--text);
       padding: 16px;
     }
-    .wrap { max-width: 920px; margin: 0 auto; }
+    .wrap { max-width: 960px; margin: 0 auto; }
 
-    /* En-tête du classeur */
     header {
       display: flex; flex-wrap: wrap; gap: 12px;
       align-items: center; justify-content: space-between;
@@ -33,13 +32,15 @@
     }
     h1 { margin: 0; font-size: 1.6rem; }
     .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .header-actions {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
     .sync-badge {
       font-size: 0.85rem; font-weight: 600;
       padding: 6px 12px; border-radius: 999px;
       background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A;
     }
 
-    /* Barre de progression globale */
     .stats {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px; margin-bottom: 18px;
@@ -51,7 +52,6 @@
     .stat-label { font-size: 0.8rem; color: var(--muted); }
     .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
 
-    /* Intercalaires de matières */
     .tabs {
       display: flex; flex-wrap: wrap; gap: 6px;
       margin-bottom: -1px; position: relative; z-index: 2;
@@ -75,7 +75,6 @@
       box-shadow: 0 -2px 6px rgba(0,0,0,0.03);
     }
 
-    /* Feuille principale du classeur */
     .binder-sheet {
       background: var(--paper);
       border: 1px solid var(--border);
@@ -85,7 +84,6 @@
       min-height: 260px;
     }
 
-    /* Grille de quiz */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -103,21 +101,20 @@
       display: inline-block; font-size: 0.75rem; font-weight: 700;
       padding: 3px 9px; border-radius: 999px;
     }
-    .status {
-      font-size: 0.78rem; font-weight: 600; color: var(--muted);
-    }
+    .status { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
     .status.done { color: var(--ok); }
     .card h2 { margin: 8px 0 4px; font-size: 1.08rem; }
     .meta { margin: 0; color: var(--muted); font-size: 0.88rem; }
 
     button.btn {
       cursor: pointer; border: none; border-radius: 10px;
-      padding: 10px 14px; font-weight: 600; font-size: 0.95rem;
+      padding: 10px 14px; font-weight: 600; font-size: 0.92rem;
       background: var(--accent); color: #fff;
     }
     button.btn.secondary { background: #E5E7EB; color: var(--text); }
+    button.btn.danger { background: #FEE2E2; color: #991B1B; }
+    button.btn.small { padding: 6px 10px; font-size: 0.82rem; }
 
-    /* Vue Quiz */
     .opt {
       display: block; width: 100%; text-align: left; margin: 8px 0;
       padding: 12px 14px; border-radius: 10px; cursor: pointer;
@@ -128,6 +125,34 @@
     .opt.ko { background: #FEE2E2; border-color: var(--ko); color: #7F1D1D; }
     .expl { margin-top: 10px; color: var(--muted); font-size: 0.94rem; }
     .empty { color: var(--muted); padding: 24px 0; text-align: center; }
+
+    /* Modale éditeur parent */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--paper); border: 1px solid var(--border);
+      border-radius: 16px; width: 100%; max-width: 680px;
+      max-height: 90vh; overflow-y: auto; padding: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.86rem; font-weight: 600; margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      font-family: inherit; font-size: 0.95rem;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .q-box {
+      border: 1px solid var(--border); background: #FAF8F4;
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .hint { font-size: 0.82rem; color: var(--muted); }
   </style>
 </head>
 <body>
@@ -137,12 +162,70 @@
         <h1>📒 Mon classeur de devoirs</h1>
         <div class="subtitle">Toutes les leçons et scores synchronisés</div>
       </div>
-      <div id="syncStatus" class="sync-badge">Connexion Firestore...</div>
+      <div class="header-actions">
+        <div id="syncStatus" class="sync-badge">Connexion Firestore...</div>
+        <button class="btn secondary small" id="exportBtn" title="Télécharger quizzes.json">Exporter JSON</button>
+        <button class="btn small" id="openEditorBtn">+ Ajouter un quiz</button>
+      </div>
     </header>
 
     <div class="stats" id="statsBar"></div>
     <nav class="tabs" id="subjectTabs"></nav>
     <main class="binder-sheet" id="app"></main>
+  </div>
+
+  <!-- Modale création / PIN parent -->
+  <div class="modal-backdrop" id="editorModal" aria-hidden="true">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.25rem;" id="modalTitle">Espace parent</h2>
+        <button class="btn secondary small" id="closeModalBtn">Fermer</button>
+      </div>
+
+      <div id="pinStep">
+        <p class="hint">Saisis le code PIN parent (par défaut <strong>1234</strong>, modifiable ci-dessous) pour ajouter ou supprimer des quiz.</p>
+        <div class="field">
+          <label for="pinInput">Code PIN</label>
+          <input type="password" id="pinInput" maxlength="8" placeholder="1234" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" id="unlockBtn">Déverrouiller</button>
+          <button class="btn secondary" id="changePinBtn">Changer le PIN</button>
+        </div>
+        <div id="pinMsg" class="hint" style="margin-top:8px;color:#B91C1C;"></div>
+      </div>
+
+      <form id="quizForm" style="display:none;">
+        <div class="row-2">
+          <div class="field">
+            <label for="qSubject">Matière</label>
+            <select id="qSubject"></select>
+          </div>
+          <div class="field">
+            <label for="qLevel">Niveau</label>
+            <input type="text" id="qLevel" value="CM1" placeholder="CE1, CM1, CM2..." />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qTitle">Titre de la leçon</label>
+          <input type="text" id="qTitle" required placeholder="Ex. Les états de l'eau" />
+        </div>
+
+        <div id="questionsContainer"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" class="btn secondary small" id="addMcqBtn">+ Question QCM</button>
+          <button type="button" class="btn secondary small" id="addTfBtn">+ Question Vrai / Faux</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn secondary" id="lockBtn">Verrouiller</button>
+          <button type="submit" class="btn">Publier dans le classeur</button>
+        </div>
+        <div id="formMsg" class="hint" style="margin-top:8px;"></div>
+      </form>
+    </div>
   </div>
 
   <script type="module">
@@ -164,22 +247,31 @@
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const scoreDocRef = doc(db, "scores", PROFILE_ID);
+    const customQuizzesDocRef = doc(db, "customQuizzes", PROFILE_ID);
 
     const state = {
       subjects: [],
+      baseQuizzes: [],
+      customQuizzes: [],
       quizzes: [],
       bestScores: {},
       activeSubject: "all",
       currentQuiz: null,
       index: 0,
       score: 0,
-      answered: false
+      answered: false,
+      unlocked: false
     };
 
     const appEl = document.getElementById("app");
     const tabsEl = document.getElementById("subjectTabs");
     const statsEl = document.getElementById("statsBar");
     const syncEl = document.getElementById("syncStatus");
+
+    const modalEl = document.getElementById("editorModal");
+    const pinStepEl = document.getElementById("pinStep");
+    const quizFormEl = document.getElementById("quizForm");
+    const questionsContainerEl = document.getElementById("questionsContainer");
 
     function setSync(text, ok = false) {
       syncEl.textContent = text;
@@ -193,18 +285,28 @@
       };
     }
 
+    function rebuildQuizzes() {
+      const customIds = new Set(state.customQuizzes.map((q) => q.id));
+      const filteredBase = state.baseQuizzes.filter((q) => !customIds.has(q.id));
+      state.quizzes = [...filteredBase, ...state.customQuizzes];
+    }
+
     async function loadCatalog() {
       state.bestScores = JSON.parse(localStorage.getItem("quiz_scores") || "{}");
+      state.customQuizzes = JSON.parse(localStorage.getItem("custom_quizzes") || "[]");
 
       try {
         const res = await fetch("./data/quizzes.json", { cache: "no-store" });
         const data = await res.json();
         state.subjects = data.subjects || [];
-        state.quizzes = data.quizzes || [];
+        state.baseQuizzes = data.quizzes || [];
       } catch {
         state.subjects = [];
-        state.quizzes = [];
+        state.baseQuizzes = [];
       }
+
+      rebuildQuizzes();
+      populateSubjectSelect();
 
       onSnapshot(
         scoreDocRef,
@@ -224,7 +326,28 @@
         () => setSync("Hors ligne (local)")
       );
 
+      onSnapshot(
+        customQuizzesDocRef,
+        (snap) => {
+          if (snap.exists()) {
+            const list = snap.data().items || [];
+            state.customQuizzes = list;
+            localStorage.setItem("custom_quizzes", JSON.stringify(list));
+            rebuildQuizzes();
+            if (!state.currentQuiz) renderHome();
+          }
+        },
+        () => {}
+      );
+
       renderHome();
+    }
+
+    function populateSubjectSelect() {
+      const select = document.getElementById("qSubject");
+      select.innerHTML = state.subjects
+        .map((s) => `<option value="${s.id}">${s.icon || ""} ${s.name}</option>`)
+        .join("");
     }
 
     function renderStats() {
@@ -253,11 +376,7 @@
     }
 
     function renderTabs() {
-      const allBtn = `
-        <button class="tab ${state.activeSubject === "all" ? "active" : ""}" data-tab="all">
-          📚 Toutes
-        </button>
-      `;
+      const allBtn = `<button class="tab ${state.activeSubject === "all" ? "active" : ""}" data-tab="all">📚 Toutes</button>`;
       const subjectBtns = state.subjects.map((s) => `
         <button class="tab ${state.activeSubject === s.id ? "active" : ""}"
                 data-tab="${s.id}"
@@ -286,9 +405,11 @@
         : state.quizzes.filter((q) => q.subjectId === state.activeSubject);
 
       if (!filtered.length) {
-        appEl.innerHTML = `<div class="empty">Aucun quiz dans cette matière pour l'instant.</div>`;
+        appEl.innerHTML = `<div class="empty">Aucun quiz dans cette matière pour l'instant. Clique sur <strong>+ Ajouter un quiz</strong> pour en créer un.</div>`;
         return;
       }
+
+      const customSet = new Set(state.customQuizzes.map((q) => q.id));
 
       appEl.innerHTML = `
         <div class="grid">
@@ -296,6 +417,7 @@
             const sub = getSubject(q.subjectId);
             const best = state.bestScores[q.id];
             const isPerfect = best !== undefined && best === q.questions.length;
+            const isCustom = customSet.has(q.id);
             return `
               <div class="card" style="border-left-color:${sub.color};">
                 <div>
@@ -311,11 +433,15 @@
                   <p class="meta">
                     ${q.questions.length} questions
                     ${best !== undefined ? ` • Meilleur : <strong>${best}/${q.questions.length}</strong>` : ""}
+                    ${isCustom ? " • <em>Ajouté en ligne</em>" : ""}
                   </p>
                 </div>
-                <button class="btn" style="background:${sub.color};" data-start="${q.id}">
-                  ${best !== undefined ? "Rejouer" : "Commencer"}
-                </button>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button class="btn" style="flex:1;background:${sub.color};" data-start="${q.id}">
+                    ${best !== undefined ? "Rejouer" : "Commencer"}
+                  </button>
+                  ${isCustom ? `<button class="btn danger small" data-del="${q.id}" title="Supprimer ce quiz">✕</button>` : ""}
+                </div>
               </div>
             `;
           }).join("")}
@@ -324,6 +450,24 @@
 
       appEl.querySelectorAll("[data-start]").forEach((btn) => {
         btn.onclick = () => startQuiz(btn.dataset.start);
+      });
+
+      appEl.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!state.unlocked) {
+            openModal();
+            return;
+          }
+          const id = btn.dataset.del;
+          if (!confirm("Supprimer ce quiz personnalisé ?")) return;
+          state.customQuizzes = state.customQuizzes.filter((q) => q.id !== id);
+          localStorage.setItem("custom_quizzes", JSON.stringify(state.customQuizzes));
+          rebuildQuizzes();
+          renderHome();
+          try {
+            await setDoc(customQuizzesDocRef, { items: state.customQuizzes, updatedAt: Date.now() }, { merge: true });
+          } catch {}
+        };
       });
     }
 
@@ -421,6 +565,193 @@
       document.getElementById("replayBtn").onclick = () => startQuiz(q.id);
       document.getElementById("homeBtn").onclick = renderHome;
     }
+
+    /* Éditeur parent */
+    function getSavedPin() {
+      return localStorage.getItem("parent_pin") || "1234";
+    }
+
+    function addQuestionBlock(type = "mcq") {
+      const idx = questionsContainerEl.children.length + 1;
+      const div = document.createElement("div");
+      div.className = "q-box";
+      div.dataset.type = type;
+      div.innerHTML = `
+        <div class="q-head">
+          <strong>Question ${idx} (${type === "tf" ? "Vrai / Faux" : "QCM"})</strong>
+          <button type="button" class="btn danger small remove-q">Supprimer</button>
+        </div>
+        <div class="field">
+          <label>Énoncé</label>
+          <input type="text" class="q-text" required placeholder="Écris la question..." />
+        </div>
+        ${type === "mcq" ? `
+          <div class="row-2">
+            <div class="field"><label>Choix 1</label><input type="text" class="q-opt" required /></div>
+            <div class="field"><label>Choix 2</label><input type="text" class="q-opt" required /></div>
+            <div class="field"><label>Choix 3</label><input type="text" class="q-opt" required /></div>
+            <div class="field"><label>Choix 4</label><input type="text" class="q-opt" required /></div>
+          </div>
+          <div class="field">
+            <label>Bonne réponse</label>
+            <select class="q-ans">
+              <option value="0">Choix 1</option>
+              <option value="1">Choix 2</option>
+              <option value="2">Choix 3</option>
+              <option value="3">Choix 4</option>
+            </select>
+          </div>
+        ` : `
+          <div class="field">
+            <label>Bonne réponse</label>
+            <select class="q-ans">
+              <option value="true">Vrai</option>
+              <option value="false">Faux</option>
+            </select>
+          </div>
+        `}
+        <div class="field">
+          <label>Explication (optionnel)</label>
+          <input type="text" class="q-expl" placeholder="Courte explication affichée après réponse" />
+        </div>
+      `;
+      div.querySelector(".remove-q").onclick = () => div.remove();
+      questionsContainerEl.appendChild(div);
+    }
+
+    function openModal() {
+      populateSubjectSelect();
+      document.getElementById("pinMsg").textContent = "";
+      document.getElementById("formMsg").textContent = "";
+      if (state.unlocked) {
+        pinStepEl.style.display = "none";
+        quizFormEl.style.display = "block";
+        document.getElementById("modalTitle").textContent = "Nouveau quiz dans le classeur";
+        if (!questionsContainerEl.children.length) addQuestionBlock("mcq");
+      } else {
+        pinStepEl.style.display = "block";
+        quizFormEl.style.display = "none";
+        document.getElementById("modalTitle").textContent = "Code PIN parent";
+      }
+      modalEl.classList.add("open");
+    }
+
+    document.getElementById("openEditorBtn").onclick = openModal;
+    document.getElementById("closeModalBtn").onclick = () => modalEl.classList.remove("open");
+    modalEl.onclick = (e) => { if (e.target === modalEl) modalEl.classList.remove("open"); };
+
+    document.getElementById("unlockBtn").onclick = () => {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === getSavedPin()) {
+        state.unlocked = true;
+        document.getElementById("pinInput").value = "";
+        openModal();
+      } else {
+        document.getElementById("pinMsg").textContent = "Code PIN incorrect.";
+      }
+    };
+
+    document.getElementById("changePinBtn").onclick = () => {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val !== getSavedPin()) {
+        document.getElementById("pinMsg").textContent = "Entre d'abord le PIN actuel pour le modifier.";
+        return;
+      }
+      const next = prompt("Nouveau code PIN parent (4 à 8 chiffres) :");
+      if (next && /^[0-9]{4,8}$/.test(next.trim())) {
+        localStorage.setItem("parent_pin", next.trim());
+        document.getElementById("pinMsg").style.color = "#047857";
+        document.getElementById("pinMsg").textContent = "PIN mis à jour sur cet appareil.";
+      } else if (next !== null) {
+        document.getElementById("pinMsg").textContent = "Format invalide (4 à 8 chiffres).";
+      }
+    };
+
+    document.getElementById("lockBtn").onclick = () => {
+      state.unlocked = false;
+      openModal();
+    };
+
+    document.getElementById("addMcqBtn").onclick = () => addQuestionBlock("mcq");
+    document.getElementById("addTfBtn").onclick = () => addQuestionBlock("tf");
+
+    quizFormEl.onsubmit = async (e) => {
+      e.preventDefault();
+      const subjectId = document.getElementById("qSubject").value;
+      const level = document.getElementById("qLevel").value.trim() || "CM1";
+      const title = document.getElementById("qTitle").value.trim();
+      const qBoxes = [...questionsContainerEl.querySelectorAll(".q-box")];
+
+      if (!title || !qBoxes.length) {
+        document.getElementById("formMsg").textContent = "Ajoute un titre et au moins une question.";
+        return;
+      }
+
+      const questions = qBoxes.map((box) => {
+        const type = box.dataset.type;
+        const question = box.querySelector(".q-text").value.trim();
+        const explanation = box.querySelector(".q-expl").value.trim();
+        if (type === "tf") {
+          return {
+            type: "tf",
+            question,
+            answer: box.querySelector(".q-ans").value === "true",
+            explanation
+          };
+        }
+        const options = [...box.querySelectorAll(".q-opt")].map((i) => i.value.trim());
+        return {
+          type: "mcq",
+          question,
+          options,
+          answer: Number(box.querySelector(".q-ans").value),
+          explanation
+        };
+      });
+
+      const slug = title.toLowerCase()
+        .normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const newQuiz = {
+        id: `${slug || "quiz"}-${Date.now().toString(36)}`,
+        title,
+        subjectId,
+        level,
+        questions
+      };
+
+      state.customQuizzes = [...state.customQuizzes, newQuiz];
+      localStorage.setItem("custom_quizzes", JSON.stringify(state.customQuizzes));
+      rebuildQuizzes();
+      state.activeSubject = subjectId;
+      renderHome();
+
+      document.getElementById("formMsg").textContent = "Enregistrement dans Firestore...";
+      try {
+        await setDoc(customQuizzesDocRef, { items: state.customQuizzes, updatedAt: Date.now() }, { merge: true });
+        document.getElementById("formMsg").textContent = "Quiz publié et synchronisé !";
+        quizFormEl.reset();
+        questionsContainerEl.innerHTML = "";
+        addQuestionBlock("mcq");
+        setTimeout(() => modalEl.classList.remove("open"), 700);
+      } catch {
+        document.getElementById("formMsg").textContent = "Ajouté en local (vérifie les règles Firestore).";
+      }
+    };
+
+    document.getElementById("exportBtn").onclick = () => {
+      const payload = {
+        subjects: state.subjects,
+        quizzes: state.quizzes
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "quizzes.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
 
     loadCatalog();
   </script>
