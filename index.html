@@ -129,16 +129,15 @@
       margin: 10px 0 14px;
     }
     .answer-input {
-      flex: 1; min-width: 180px; max-width: 280px;
+      flex: 1; min-width: 180px; max-width: 520px;
       padding: 12px 14px; border-radius: 10px;
       border: 2px solid var(--border); background: #FFFFFF;
-      color: var(--text); font-size: 1.15rem; font-weight: 700;
+      color: var(--text); font-size: 1.05rem; font-weight: 600;
     }
     .answer-input:focus { outline: none; border-color: var(--accent); }
     .answer-input.ok { border-color: var(--ok); background: #D1FAE5; color: #064E3B; }
     .answer-input.ko { border-color: var(--ko); background: #FEE2E2; color: #7F1D1D; }
 
-    /* Atelier tables de multiplication avancé */
     .picker-panel {
       background: #FAF8F4;
       border: 1px solid var(--border);
@@ -267,7 +266,6 @@
       </div>
 
       <div id="editorContent" style="display:none;">
-        <!-- Import rapide en un seul copier-coller -->
         <div class="import-box">
           <div style="font-weight:700;font-size:0.95rem;margin-bottom:6px;">⚡ Importer un quiz en un seul copier-coller (JSON)</div>
           <div class="hint" style="margin-bottom:8px;">Colle le bloc JSON du quiz ici puis clique sur <strong>Importer ce quiz</strong>.</div>
@@ -573,7 +571,6 @@
       });
     }
 
-    /* Atelier Tables de multiplication avancé */
     function openMultiplicationPicker(quizObj) {
       const sub = getSubject(quizObj.subjectId);
       const selectedMode = state.multSession?.mode ?? "mixed";
@@ -858,7 +855,6 @@
       document.getElementById("homeMultBtn").onclick = renderHome;
     }
 
-    /* Quiz classiques */
     function startQuiz(id) {
       state.multSession = null;
       state.currentQuiz = state.quizzes.find((q) => q.id === id);
@@ -869,7 +865,14 @@
     }
 
     function normalizeAnswer(val) {
-      return String(val ?? "").trim().toLowerCase().replace(",", ".");
+      return String(val ?? "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/\s*,\s*/g, ", ")
+        .replace(/\s+/g, " ")
+        .replace(",", ".");
     }
 
     function renderQuestion() {
@@ -881,7 +884,7 @@
       if (item.type === "input") {
         bodyHtml = `
           <div class="input-answer-row">
-            <input type="text" inputmode="numeric" autocomplete="off" class="answer-input" id="freeAnswerInput" placeholder="Tape ta réponse..." />
+            <input type="text" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" class="answer-input" id="freeAnswerInput" placeholder="Tape ta réponse..." />
             <button type="button" class="btn" style="background:${sub.color};" id="submitAnswerBtn">Valider</button>
           </div>
         `;
